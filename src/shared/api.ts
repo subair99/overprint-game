@@ -1,18 +1,82 @@
-export type InitResponse = {
-  type: 'init';
-  postId: string;
-  count: number;
-  username: string;
+/** Request and response shapes shared by the client and the server. */
+import type { Action, Hint, Placement, ProofGrade, Puzzle, Solution } from './press';
+
+export type ErrorResponse = {
+  type: 'error';
+  message: string;
 };
 
-export type IncrementResponse = {
-  type: 'increment';
-  postId: string;
-  count: number;
-};
+/** This player's state for a day. */
+export interface PlayState {
+  finished: boolean;
+  /** Every press made in the scored attempt, undone ones included. */
+  presses: number;
+  hintsUsed: number;
+  grade: ProofGrade | null;
+  /** Position in the day's edition, e.g. 37 for "37/212". */
+  edition: number | null;
+}
 
-export type DecrementResponse = {
-  type: 'decrement';
-  postId: string;
+/** Where the subreddit was fooled: the block most players pressed first. */
+export interface GhostInk {
+  blockId: string;
+  /** How many players pressed it first. */
   count: number;
-};
+  /** How many players have finished. */
+  total: number;
+  /** Where that block really goes in the press order, 1-based. */
+  truePosition: number;
+  /** Where most of those players put it, for the wash on the proof. */
+  placement: Placement | null;
+}
+
+export interface TodayResponse {
+  type: 'today';
+  day: string;
+  dayName: string;
+  /** Print number, counting from launch day. */
+  number: number;
+  /** True when viewing an older day from the Archive: nothing is scored. */
+  practice: boolean;
+  puzzle: Puzzle;
+  play: PlayState;
+  /** Prints pulled so far today. */
+  editions: number;
+  streak: number;
+  username: string | null;
+  /** Only sent once the player has finished (or in practice after solving). */
+  solution: Solution | null;
+  ghost: GhostInk | null;
+}
+
+export interface SubmitRequest {
+  day: string;
+  actions: Action[];
+}
+
+export interface SubmitResponse {
+  type: 'submit';
+  practice: boolean;
+  grade: ProofGrade;
+  presses: number;
+  hintsUsed: number;
+  par: number;
+  edition: number | null;
+  editions: number;
+  streak: number;
+  solution: Solution;
+  ghost: GhostInk | null;
+  /** The block this player pressed first. */
+  firstBlock: string | null;
+}
+
+export interface HintRequest {
+  day: string;
+  level: 1 | 2 | 3;
+}
+
+export interface HintResponse {
+  type: 'hint';
+  hint: Hint;
+  hintsUsed: number;
+}

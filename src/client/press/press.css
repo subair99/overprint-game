@@ -236,12 +236,59 @@
 
 .op-done {
   text-align: center;
-  font-size: 16px;
+  font-size: 15px;
   min-height: 46px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 4px;
+}
+
+.op-done-row {
+  display: flex;
+  align-items: center;
   gap: 10px;
+}
+
+.op-edition {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 14px;
+}
+
+.op-done-meta {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.op-ghost-line {
+  font-size: 13px;
+  font-style: italic;
+  color: #8a4a1f;
+}
+
+.op-block {
+  position: relative;
+}
+
+.op-block.op-hinted {
+  border-color: var(--ink-pink);
+  border-style: dashed;
+}
+
+.op-order {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--paper);
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
 }
 
 .op-seal {
@@ -301,4 +348,26 @@ body {
 .op-daypick {
   display: inline-flex;
   gap: 2px;
+}
+
+.op-loading {
+  align-items: center;
+  justify-content: center;
+  font-style: italic;
+  color: var(--muted);
+}
+
+.op-error {
+  position: fixed;
+  left: 50%;
+  bottom: 70px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 12px;
+  max-width: 90%;
+  background: var(--text);
+  color: var(--paper);
+  font-family: Georgia, serif;
+  font-size: 14px;
+  border-radius: 6px;
 }

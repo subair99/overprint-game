@@ -20,7 +20,7 @@
   "menu": {
     "items": [
       {
-        "label": "Create a new post",
+        "label": "Pull today's proof",
         "description": "overprint-game",
         "location": "subreddit",
         "forUserType": "moderator",

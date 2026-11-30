@@ -14,19 +14,60 @@ import {
   proofGrade,
   rotate,
   type Action,
+  type Hint,
   type Press,
+  type ProofGrade,
   type Puzzle,
 } from '../../shared/press';
+import type { GhostInk } from '../../shared/api';
 import { CELL, INK_NAME, InkLayer, SheetDefs, ShapeIcon } from './Sheet';
 import './press.css';
+
+/** What the server said about a finished print. */
+export interface PrintResult {
+  grade: ProofGrade;
+  presses: number;
+  hintsUsed: number;
+  par: number;
+  /** Edition number, or null for practice and logged-out prints. */
+  edition: number | null;
+  editions: number;
+  streak: number;
+  ghost: GhostInk | null;
+}
 
 export interface PressTableProps {
   puzzle: Puzzle;
   dayName: string;
   /** Called when the sheet matches the proof, with the full action log. */
   onSolved?: (actions: Action[], presses: number) => void;
+  /** Ask the server for a hint. Hints cost +1 each. */
+  onHint?: (level: 1 | 2 | 3) => Promise<Hint | null>;
   /** Optional extra control in the header (e.g. a dev day picker). */
   headerExtra?: ReactNode;
+  /** Restore a finished print: these presses are on the sheet and nothing can change. */
+  initialStack?: Press[];
+  initialPresses?: number;
+  initialHints?: number;
+  locked?: boolean;
+  /** The server's verdict, once it arrives. */
+  result?: PrintResult | null;
+  /** Shown while the result is on its way. */
+  submitting?: boolean;
+  practice?: boolean;
+}
+
+const GRADE_LABEL: Record<ProofGrade, string> = {
+  clean: 'Clean Proof',
+  artist: "Artist's Proof",
+  working: 'Working Proof',
+  studio: 'Studio Proof',
+};
+
+function ordinal(n: number): string {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return `${n}${s[(v - 20) % 10] ?? s[v] ?? s[0]}`;
 }
 
 interface Anchor {
@@ -73,7 +114,20 @@ function writeSeen(): void {
   }
 }
 
-export function PressTable({ puzzle, dayName, onSolved, headerExtra }: PressTableProps) {
+export function PressTable({
+  puzzle,
+  dayName,
+  onSolved,
+  onHint,
+  headerExtra,
+  initialStack,
+  initialPresses,
+  initialHints,
+  locked = false,
+  result = null,
+  submitting = false,
+  practice = false,
+}: PressTableProps) {
   const { w, h, blocks, rules, target, par } = puzzle;
 
   const [stack, setStack] = useState<Press[]>([]);
@@ -87,27 +141,34 @@ export function PressTable({ puzzle, dayName, onSolved, headerExtra }: PressTabl
   const [patterns, setPatterns] = useState(false);
   const [pressing, setPressing] = useState(false);
   const [firstVisit] = useState(() => !readSeen());
+  const [hints, setHints] = useState<Hint[]>([]);
+  const [hintsUsed, setHintsUsed] = useState(0);
+  const [hintBusy, setHintBusy] = useState(false);
 
   const paperRef = useRef<SVGSVGElement | null>(null);
   const solvedReported = useRef(false);
 
-  // Reset when the puzzle changes.
+  // Reset when the puzzle changes (or a finished print is restored).
   useEffect(() => {
-    setStack([]);
+    setStack(initialStack ?? []);
     setActions([]);
-    setPresses(0);
+    setPresses(initialPresses ?? 0);
     setSelected(null);
     setRots({});
     setAnchor(null);
-    solvedReported.current = false;
-    setNote(firstVisit ? 'Pick a block, place it on the paper, then press.' : twistNote(puzzle));
-  }, [puzzle, firstVisit]);
+    setHints([]);
+    setHintsUsed(initialHints ?? 0);
+    solvedReported.current = locked;
+    setNote(locked ? '' : firstVisit ? 'Pick a block, place it on the paper, then press.' : twistNote(puzzle));
+    // Only reset for a new puzzle or a new restore, not on every parent render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [puzzle, locked]);
 
   const sheet = useMemo(() => applyPresses(w, h, blocks, rules, stack), [w, h, blocks, rules, stack]);
   const used = useMemo(() => new Set(stack.map((p) => p.blockId)), [stack]);
   const complete = stack.length === blocks.length;
   const diff = useMemo(() => (complete ? compare(sheet.print, target).diff : []), [complete, sheet, target]);
-  const solved = complete && diff.length === 0;
+  const solved = locked || (complete && diff.length === 0);
 
   useEffect(() => {
     if (solved && !solvedReported.current) {
@@ -136,10 +197,49 @@ export function PressTable({ puzzle, dayName, onSolved, headerExtra }: PressTabl
     [blocks, rules, w, h],
   );
 
-  const ghostCells = useMemo(() => {
+  const placeCells = useMemo(() => {
     if (!selectedBlock || !anchor) return null;
     return coverage(w, h, selectedBlock, { ...anchor, rot }, rules);
   }, [selectedBlock, anchor, rot, rules, w, h]);
+
+  const hinted = hints.find((h) => h.level >= 1)?.blockId ?? null;
+  const hintPlacement = hints.find((h) => h.level === 2)?.placement ?? null;
+  const hintOrder = hints.find((h) => h.level === 3)?.order ?? null;
+
+  const hintCells = useMemo(() => {
+    if (!hinted || !hintPlacement || solved) return null;
+    const block = blocks.find((b) => b.id === hinted);
+    return block ? coverage(w, h, block, hintPlacement, rules) : null;
+  }, [hinted, hintPlacement, solved, blocks, rules, w, h]);
+
+  const ghostCells = useMemo(() => {
+    const g = result?.ghost;
+    if (!g || !g.placement || !solved) return null;
+    const block = blocks.find((b) => b.id === g.blockId);
+    return block ? coverage(w, h, block, g.placement, rules) : null;
+  }, [result, solved, blocks, rules, w, h]);
+
+  const askHint = async () => {
+    if (!onHint || hintBusy || solved || hintsUsed >= 3) return;
+    const level = (hintsUsed + 1) as 1 | 2 | 3;
+    setHintBusy(true);
+    try {
+      const h = await onHint(level);
+      if (h) {
+        setHints((list) => [...list.filter((x) => x.level !== h.level), h]);
+        setHintsUsed(level);
+        setNote(
+          level === 1
+            ? 'The marked block went down last.'
+            : level === 2
+              ? 'The pencil outline shows where it goes.'
+              : 'Numbers show the press order.',
+        );
+      }
+    } finally {
+      setHintBusy(false);
+    }
+  };
 
   const select = (id: string) => {
     if (used.has(id) || solved) return;
@@ -266,8 +366,20 @@ export function PressTable({ puzzle, dayName, onSolved, headerExtra }: PressTabl
     }
   };
 
-  const grade = solved ? proofGrade(presses, 0, par) : null;
-  const gradeLabel = { clean: 'Clean Proof', artist: "Artist's Proof", working: 'Working Proof', studio: 'Studio Proof' };
+  const localGrade = solved ? proofGrade(presses, hintsUsed, par) : null;
+  const shownGrade = result?.grade ?? localGrade;
+  const ghost = result?.ghost ?? null;
+  const ghostBlock = ghost ? blocks.find((b) => b.id === ghost.blockId) : undefined;
+  const ghostLine =
+    ghost && ghostBlock && ghost.total > 0
+      ? ghost.total < 10
+        ? ghost.truePosition === 1
+          ? `${ghost.count === 1 ? 'One printer' : `${ghost.count} printers`} started with the ${INK_NAME[ghostBlock.ink]} block, and rightly so.`
+          : `${ghost.count === 1 ? 'One printer' : `${ghost.count} printers`} started with the ${INK_NAME[ghostBlock.ink]} block. It went down ${ordinal(ghost.truePosition)}.`
+        : ghost.truePosition === 1
+          ? `${Math.round((ghost.count * 100) / ghost.total)}% started with the ${INK_NAME[ghostBlock.ink]} block, and they were right.`
+          : `${Math.round((ghost.count * 100) / ghost.total)}% of printers pressed the ${INK_NAME[ghostBlock.ink]} block first. It went down ${ordinal(ghost.truePosition)}.`
+      : null;
 
   return (
     <div className="op-root" onKeyDown={onKeyDown}>
@@ -276,7 +388,7 @@ export function PressTable({ puzzle, dayName, onSolved, headerExtra }: PressTabl
           Overprint<span className="op-day">{dayName}</span>
         </h1>
         <span className="op-count" aria-live="polite">
-          Presses <strong>{presses}</strong> · Par {par}
+          Presses <strong>{presses + hintsUsed}</strong> · Par {par}
         </span>
       </header>
 
@@ -285,10 +397,30 @@ export function PressTable({ puzzle, dayName, onSolved, headerExtra }: PressTabl
         <svg className="op-proof" viewBox={`0 0 ${w * CELL} ${h * CELL}`} role="img" aria-label="Today's proof, the print to match">
           <SheetDefs id="op-proof" />
           <InkLayer id="op-proof" w={w} h={h} cells={target} patterns={patterns} />
+          {ghostCells
+            ? ghostCells.map((i) => (
+                <rect
+                  key={`gh${i}`}
+                  x={(i % w) * CELL}
+                  y={Math.floor(i / w) * CELL}
+                  width={CELL}
+                  height={CELL}
+                  fill="rgba(214, 120, 60, 0.38)"
+                  stroke="rgba(160, 80, 30, 0.6)"
+                  strokeWidth="0.4"
+                  strokeDasharray="1.2 0.8"
+                />
+              ))
+            : null}
         </svg>
         <button type="button" className="op-toggle" onClick={() => setPatterns((p) => !p)} aria-pressed={patterns}>
           {patterns ? 'Colours' : 'Patterns'}
         </button>
+        {onHint && !solved && hintsUsed < 3 ? (
+          <button type="button" className="op-toggle" onClick={() => void askHint()} disabled={hintBusy}>
+            Hint +1
+          </button>
+        ) : null}
         {headerExtra}
       </div>
 
@@ -338,8 +470,8 @@ export function PressTable({ puzzle, dayName, onSolved, headerExtra }: PressTabl
             : null}
 
           {/* Where the selected block will land: outline only, no ink preview. */}
-          {ghostCells
-            ? ghostCells.map((i) => (
+          {placeCells
+            ? placeCells.map((i) => (
                 <rect
                   key={`g${i}`}
                   x={(i % w) * CELL + 0.8}
@@ -350,6 +482,23 @@ export function PressTable({ puzzle, dayName, onSolved, headerExtra }: PressTabl
                   stroke="var(--text)"
                   strokeWidth="0.7"
                   strokeDasharray="1.6 1.2"
+                />
+              ))
+            : null}
+
+          {/* Hint 2: where the last block goes, in pencil. */}
+          {hintCells
+            ? hintCells.map((i) => (
+                <rect
+                  key={`h${i}`}
+                  x={(i % w) * CELL + 1.6}
+                  y={Math.floor(i / w) * CELL + 1.6}
+                  width={CELL - 3.2}
+                  height={CELL - 3.2}
+                  fill="none"
+                  stroke="var(--ink-pink)"
+                  strokeWidth="0.6"
+                  strokeDasharray="0.8 1"
                 />
               ))
             : null}
@@ -375,7 +524,7 @@ export function PressTable({ puzzle, dayName, onSolved, headerExtra }: PressTabl
           <button
             key={b.id}
             type="button"
-            className={`op-block ${firstVisit && presses === 0 && i === 0 && !selected ? 'op-breathe' : ''}`}
+            className={`op-block ${firstVisit && presses === 0 && i === 0 && !selected && !locked ? 'op-breathe' : ''} ${hinted === b.id && !solved ? 'op-hinted' : ''}`}
             aria-pressed={selected === b.id}
             aria-label={`${b.kind === 'mask' ? 'Resist mask' : `${INK_NAME[b.ink]} block`}, ${b.shape.length} cells${used.has(b.id) ? ', already pressed' : ''}`}
             disabled={used.has(b.id) || solved}
@@ -389,16 +538,33 @@ export function PressTable({ puzzle, dayName, onSolved, headerExtra }: PressTabl
               patterns={patterns}
               idPrefix={`tray-${b.id}`}
             />
+            {hintOrder && !solved ? <span className="op-order">{hintOrder.indexOf(b.id) + 1}</span> : null}
           </button>
         ))}
       </div>
 
       {solved ? (
         <div className="op-done" role="status">
-          <span className="op-seal">{grade ? gradeLabel[grade] : ''}</span>
-          <span>
-            {presses} presses · par {par}
-          </span>
+          <div className="op-done-row">
+            <span className="op-seal">{shownGrade ? GRADE_LABEL[shownGrade] : ''}</span>
+            <span className="op-edition">
+              {submitting && !result
+                ? 'Pulling your print…'
+                : result?.edition
+                  ? `No. ${result.edition} of ${result.editions}`
+                  : practice
+                    ? 'Practice print'
+                    : `${presses} presses · par ${par}`}
+            </span>
+          </div>
+          {result ? (
+            <div className="op-done-meta">
+              {result.presses} presses{result.hintsUsed ? ` + ${result.hintsUsed} hint${result.hintsUsed > 1 ? 's' : ''}` : ''} · par{' '}
+              {result.par}
+              {result.streak > 1 ? ` · ${result.streak}-day streak` : ''}
+            </div>
+          ) : null}
+          {ghostLine ? <div className="op-ghost-line">{ghostLine}</div> : null}
         </div>
       ) : (
         <div className="op-actions">
