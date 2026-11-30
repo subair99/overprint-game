@@ -696,3 +696,120 @@ body {
   min-height: 0;
   overflow: hidden;
 }
+
+/* ---- Step 8b: twist chips, Archive, bigger splash on wide frames ---- */
+
+.op-twists {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.op-twist {
+  appearance: none;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--paper-edge);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--text);
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.op-twist:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.op-archive-sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.op-archive-grid {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.op-archive-card {
+  appearance: none;
+  width: 100%;
+  padding: 10px;
+  border: none;
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: 0 1px 0 var(--paper-edge);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.op-archive-card:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.op-archive-card svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 6px;
+}
+
+.op-archive-no {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.op-archive-name {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.op-archive-title {
+  font-size: 13px;
+  font-style: italic;
+}
+
+.op-archive-grade {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.op-splash-proof svg,
+.op-splash-blank {
+  width: clamp(110px, min(34vw, 62vh), 300px);
+}
+
+@media (min-width: 640px) and (min-height: 360px) {
+  .op-splash {
+    gap: 32px;
+  }
+  .op-splash-title {
+    font-size: 34px;
+  }
+  .op-splash-no {
+    font-size: 20px;
+  }
+  .op-splash-day,
+  .op-splash-line {
+    font-size: 18px;
+  }
+  .op-splash-text {
+    max-width: 320px;
+  }
+}

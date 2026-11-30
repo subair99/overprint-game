@@ -1,5 +1,5 @@
 /** Request and response shapes shared by the client and the server. */
-import type { Action, Hint, Placement, ProofGrade, Puzzle, Solution } from './press';
+import type { Action, Hint, Ink, Placement, ProofGrade, Puzzle, Solution } from './press';
 
 export type ErrorResponse = {
   type: 'error';
@@ -47,6 +47,8 @@ export interface TodayResponse {
   /** Only sent once the player has finished (or in practice after solving). */
   solution: Solution | null;
   ghost: GhostInk | null;
+  /** This player has already pinned today's card to the post. */
+  pinned: boolean;
 }
 
 export interface SubmitRequest {
@@ -125,4 +127,26 @@ export interface PinResponse {
   type: 'pin';
   /** Posted as the player; false means the app posted it on their behalf. */
   asUser: boolean;
+}
+
+// ---- Step 8b: the Archive ----
+
+export interface ArchivePrint {
+  day: string;
+  number: number;
+  dayName: string;
+  w: number;
+  h: number;
+  target: Ink[];
+  /** This player's scored grade on that day's own post, if they played it. */
+  grade: ProofGrade | null;
+  /** The Title Council's winner, once settled. */
+  title: string | null;
+}
+
+export interface ArchiveResponse {
+  type: 'archive';
+  /** The post's own day; the Archive lists the days before it. */
+  today: string;
+  prints: ArchivePrint[];
 }

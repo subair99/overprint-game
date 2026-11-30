@@ -24,13 +24,16 @@ function legacyCopy(text: string): Promise<void> {
 export function ShareCard({
   lines,
   onPin,
+  pinned = false,
 }: {
   lines: string[];
+  /** Already pinned on an earlier visit. */
+  pinned?: boolean;
   /** Absent for practice prints: those can be copied but not pinned. */
   onPin?: () => Promise<string>;
 }) {
   const [copied, setCopied] = useState<string | null>(null);
-  const [pin, setPin] = useState<'idle' | 'busy' | 'done'>('idle');
+  const [pin, setPin] = useState<'idle' | 'busy' | 'done'>(pinned ? 'done' : 'idle');
   const [pinNote, setPinNote] = useState<string | null>(null);
 
   const copy = () => {

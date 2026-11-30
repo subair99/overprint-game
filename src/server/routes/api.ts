@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { context, redis, reddit } from '@devvit/web/server';
 import type {
+  ArchivePrint,
+  ArchiveResponse,
   ErrorResponse,
   HintRequest,
   HintResponse,
@@ -16,8 +18,8 @@ import type {
 } from '../../shared/api';
 import type { Action } from '../../shared/press';
 import { resultCard } from '../../shared/card';
-import { proposeTitle, removeTitle, titleBoard, voteTitle } from '../core/council';
-import { isDayKey, printNumber, todayKey } from '../core/days';
+import { getWinner, proposeTitle, removeTitle, titleBoard, voteTitle } from '../core/council';
+import { LAUNCH_DAY, isDayKey, printNumber, shiftDay, todayKey } from '../core/days';
 import {
   GameError,
   dayName,
@@ -101,6 +103,7 @@ api.get('/today', async (c) => {
     // The solution and Ghost Ink only go out once this player has finished.
     const finished = play.finished;
     const ghost = finished ? await getGhost(store, day, proof.solution) : null;
+    const pinned = Boolean(user.id && !practice && Number((await store.get(`pinned:${day}:${user.id}`)) ?? 0) > 0);
 
     return c.json<TodayResponse>({
       type: 'today',
@@ -115,6 +118,7 @@ api.get('/today', async (c) => {
       username: user.name,
       solution: finished ? proof.solution : null,
       ghost,
+      pinned,
     });
   } catch (error) {
     return fail(c, error);
@@ -293,6 +297,47 @@ api.post('/pin', async (c) => {
       await store.set(guard, '0');
       throw error;
     }
+  } catch (error) {
+    return fail(c, error);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// The Archive: earlier prints, playable as practice
+// ---------------------------------------------------------------------------
+
+const ARCHIVE_DAYS = 28;
+
+api.get('/archive', async (c) => {
+  try {
+    const today = await postDay();
+    const user = await currentUser();
+    const days: string[] = [];
+    for (let i = 1; i <= ARCHIVE_DAYS; i++) {
+      const day = shiftDay(today, -i);
+      if (day < LAUNCH_DAY) break;
+      days.push(day);
+    }
+    const prints = await Promise.all(
+      days.map(async (day): Promise<ArchivePrint> => {
+        const [proof, play, winner] = await Promise.all([
+          getProof(store, day, community()),
+          user.id ? getPlay(store, day, user.id) : Promise.resolve(emptyPlay()),
+          getWinner(store, day),
+        ]);
+        return {
+          day,
+          number: printNumber(day),
+          dayName: dayName(day),
+          w: proof.puzzle.w,
+          h: proof.puzzle.h,
+          target: proof.puzzle.target,
+          grade: play.finished ? play.grade : null,
+          title: winner?.text ?? null,
+        };
+      }),
+    );
+    return c.json<ArchiveResponse>({ type: 'archive', today, prints });
   } catch (error) {
     return fail(c, error);
   }

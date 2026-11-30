@@ -1,7 +1,7 @@
 /** Day keys are UTC dates, "YYYY-MM-DD". Everything rolls over at 00:00 UTC (01:00 Lagos). */
 
 /** Print #1 is the first day the daily loop went live. */
-export const LAUNCH_DAY = '2026-12-01';
+export const LAUNCH_DAY = '2026-11-30';
 
 const DAY_MS = 86_400_000;
 

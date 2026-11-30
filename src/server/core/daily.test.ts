@@ -82,6 +82,6 @@ describe('daily job', () => {
       nextUrl: null,
     });
     expect(text.includes('No prints were pulled')).toBe(true);
-    expect(text.startsWith('**Press Report: Overprint #1, The Turning Press**')).toBe(true);
+    expect(text.startsWith('**Press Report: Overprint #2, The Turning Press**')).toBe(true);
   });
 });

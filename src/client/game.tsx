@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { solutionPresses, type Action, type Hint } from '../shared/press';
 import type { ErrorResponse, HintResponse, PinResponse, SubmitResponse, TodayResponse } from '../shared/api';
 import { resultCard } from '../shared/card';
+import { Archive } from './press/Archive';
 import { Council } from './press/Council';
 import { ShareCard } from './press/ShareCard';
 import { PressTable, type PrintResult } from './press/PressTable';
@@ -15,12 +16,6 @@ import './press/press.css';
  * finished prints are replayed and recorded there (/api/submit).
  * Days other than the post's own are practice: playable, never scored.
  */
-const SHOW_DAY_PICKER = true; // set false before submission (the Archive replaces it)
-
-function shiftDay(key: string, days: number): string {
-  const [y = 1970, m = 1, d = 1] = key.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d) + days * 86400000).toISOString().slice(0, 10);
-}
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
@@ -41,6 +36,7 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PrintResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -135,22 +131,34 @@ function App() {
     <>
       <ShareCard
         lines={resultCard({ number: data.number, dayName: data.dayName, ...result })}
+        pinned={data.pinned}
         {...(scored ? { onPin } : {})}
       />
       {scored ? <Council day={data.day} /> : null}
     </>
   ) : null;
 
-  const picker = SHOW_DAY_PICKER ? (
-    <span className="op-daypick">
-      <button type="button" className="op-toggle" aria-label="Previous day" onClick={() => setView(shiftDay(data.day, -1))}>
-        ‹
-      </button>
-      <button type="button" className="op-toggle" aria-label="Next day" onClick={() => setView(shiftDay(data.day, 1))}>
-        ›
-      </button>
-    </span>
-  ) : null;
+  const nav = data.practice ? (
+    <button type="button" className="op-toggle" onClick={() => setView(null)}>
+      Today
+    </button>
+  ) : (
+    <button type="button" className="op-toggle" onClick={() => setArchiveOpen(true)}>
+      Archive
+    </button>
+  );
+
+  if (archiveOpen) {
+    return (
+      <Archive
+        onClose={() => setArchiveOpen(false)}
+        onOpen={(day) => {
+          setArchiveOpen(false);
+          setView(day);
+        }}
+      />
+    );
+  }
 
   return (
     <>
@@ -158,7 +166,7 @@ function App() {
         key={`${data.day}:${data.practice ? 'p' : 's'}`}
         puzzle={data.puzzle}
         dayName={`${data.dayName}${data.practice ? ' · practice' : ''}`}
-        headerExtra={picker}
+        headerExtra={nav}
         onSolved={onSolved}
         onHint={onHint}
         initialStack={restore ?? []}

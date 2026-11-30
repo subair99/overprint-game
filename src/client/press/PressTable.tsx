@@ -80,14 +80,29 @@ interface Anchor {
 const SEEN_KEY = 'overprint:seen-table';
 const COVER_NOTE = 'Later presses cover earlier ones.';
 
+interface Twist {
+  key: string;
+  icon: string;
+  label: string;
+  text: string;
+}
+
+/** Today's twists, shown as chips under the proof. Tap one to read what it does. */
+function twistsOf(p: Puzzle): Twist[] {
+  const out: Twist[] = [];
+  if (p.rules.rotation) out.push({ key: 'rot', icon: '↻', label: 'Rotate', text: 'Blocks can turn today: tap Rotate, or press R.' });
+  if (p.rules.mirrorCarving)
+    out.push({ key: 'mir', icon: '⇋', label: 'Mirror', text: 'Every block prints reversed, the way a real woodcut does.' });
+  if (p.blocks.some((b) => b.kind === 'mask'))
+    out.push({ key: 'res', icon: '▨', label: 'Resist', text: 'The hatched block is a resist mask: it prints nothing and keeps later ink off.' });
+  if (p.blocks.some((b) => b.kind === 'ink' && b.shape.length < blockArea(b.shape)))
+    out.push({ key: 'cut', icon: '◌', label: 'Cut-aways', text: 'Cut-away cells let lower ink show through.' });
+  return out;
+}
+
 /** One line about today's twist, shown when the table opens. */
 function twistNote(p: Puzzle): string {
-  if (p.blocks.some((b) => b.kind === 'mask')) return 'The dashed block is a resist mask: it keeps later ink off.';
-  if (p.rules.mirrorCarving) return 'Mirror Master: every block prints reversed.';
-  if (p.rules.rotation) return 'Today you can rotate blocks.';
-  if (p.blocks.some((b) => b.kind === 'ink' && b.shape.length < blockArea(b.shape)))
-    return 'Cut-away cells let lower ink show through.';
-  return '';
+  return twistsOf(p)[0]?.text ?? '';
 }
 
 function blockArea(shape: { x: number; y: number }[]): number {
@@ -144,6 +159,7 @@ export function PressTable({
   const [patterns, setPatterns] = useState(false);
   const [pressing, setPressing] = useState(false);
   const [firstVisit] = useState(() => !readSeen());
+  const twists = useMemo(() => twistsOf(puzzle), [puzzle]);
   const [hints, setHints] = useState<Hint[]>([]);
   const [hintsUsed, setHintsUsed] = useState(0);
   const [hintBusy, setHintBusy] = useState(false);
@@ -436,6 +452,16 @@ export function PressTable({
         ) : null}
         {headerExtra}
       </div>
+
+      {twists.length && !solved ? (
+        <div className="op-twists" aria-label="Today's twists">
+          {twists.map((t) => (
+            <button key={t.key} type="button" className="op-twist" onClick={() => setNote(t.text)}>
+              <span aria-hidden="true">{t.icon}</span> {t.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       <p className={`op-note${note ? '' : ' op-note-empty'}`} aria-live="polite">
         {note}
