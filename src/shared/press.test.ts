@@ -9,6 +9,8 @@ import {
   hashSeed,
   hint,
   isChiral,
+  placementOf,
+  solutionPresses,
   mirror,
   printedShape,
   proofGrade,
@@ -157,15 +159,9 @@ describe('solver', () => {
     const { puzzle, presses } = handMade();
     const r = solve(puzzle.w, puzzle.h, puzzle.blocks, puzzle.rules, puzzle.target, 2);
     expect(r.solutions).toHaveLength(1);
-    const sol = r.solutions[0];
+    const sol = r.solutions[0]!;
     for (const p of presses) expect(sol.placements[p.blockId]).toEqual({ x: p.x, y: p.y, rot: p.rot });
-    const replayed = applyPresses(
-      puzzle.w,
-      puzzle.h,
-      puzzle.blocks,
-      puzzle.rules,
-      sol.order.map((id) => ({ blockId: id, ...sol.placements[id] })),
-    );
+    const replayed = applyPresses(puzzle.w, puzzle.h, puzzle.blocks, puzzle.rules, solutionPresses(sol));
     expect(replayed.print).toEqual(puzzle.target);
   });
 
@@ -203,9 +199,9 @@ describe('replay and scoring', () => {
   it('counts undone presses and still solves after a fresh sheet', () => {
     const { puzzle, presses } = handMade();
     const actions: Action[] = [
-      { t: 'press', ...presses[2] },
+      { t: 'press', ...presses[2]! },
       { t: 'undo' },
-      { t: 'press', ...presses[0] },
+      { t: 'press', ...presses[0]! },
       { t: 'fresh' },
       ...presses.map((p) => ({ t: 'press' as const, ...p })),
     ];
@@ -218,8 +214,8 @@ describe('replay and scoring', () => {
   it('rejects pressing the same block twice on one sheet', () => {
     const { puzzle, presses } = handMade();
     const r = replay(puzzle, [
-      { t: 'press', ...presses[0] },
-      { t: 'press', ...presses[0] },
+      { t: 'press', ...presses[0]! },
+      { t: 'press', ...presses[0]! },
     ]);
     expect(r.valid).toBe(false);
   });
@@ -232,7 +228,7 @@ describe('replay and scoring', () => {
 
   it('is not solved until every block is on the sheet', () => {
     const { puzzle, presses } = handMade();
-    const r = replay(puzzle, [{ t: 'press', ...presses[0] }]);
+    const r = replay(puzzle, [{ t: 'press', ...presses[0]! }]);
     expect(r.valid).toBe(true);
     expect(r.solved).toBe(false);
   });
@@ -272,7 +268,7 @@ describe('generator', () => {
       // The stored solution reproduces the proof.
       const r = replay(
         puzzle,
-        solution.order.map((id) => ({ t: 'press', blockId: id, ...solution.placements[id] })),
+        solutionPresses(solution).map((p) => ({ t: 'press' as const, ...p })),
       );
       expect(r.solved).toBe(true);
       // And it is the only way to make it.
@@ -298,9 +294,9 @@ describe('generator', () => {
 
   it('serves hints in order: last block, its place, the full order', () => {
     const { solution } = dailyPuzzle('2026-12-02', 'overprint_game_dev');
-    const last = solution.order[solution.order.length - 1];
+    const last = solution.order[solution.order.length - 1]!;
     expect(hint(solution, 1)).toEqual({ level: 1, blockId: last });
-    expect(hint(solution, 2).placement).toEqual(solution.placements[last]);
+    expect(hint(solution, 2).placement).toEqual(placementOf(solution, last));
     expect(hint(solution, 3).order).toEqual(solution.order);
   });
 });

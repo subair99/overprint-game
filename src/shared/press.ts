@@ -91,6 +91,17 @@ export interface GeneratedPuzzle {
 }
 
 // ---------------------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------------------
+
+/** Read an array element that must exist (keeps strict index checks honest). */
+export function at<T>(list: readonly T[], i: number): T {
+  const v = list[i];
+  if (v === undefined) throw new Error(`index ${i} out of range (length ${list.length})`);
+  return v;
+}
+
+// ---------------------------------------------------------------------------
 // Shapes
 // ---------------------------------------------------------------------------
 
@@ -169,7 +180,7 @@ export function isChiral(shape: Shape): boolean {
 }
 
 /** Shape library. Names are for debugging and the tray's accessible labels. */
-export const SHAPES: Record<string, Shape> = {
+export const SHAPES = {
   I3: shapeFromRows('###'),
   V3: shapeFromRows('#.', '##'),
   I4: shapeFromRows('####'),
@@ -189,12 +200,14 @@ export const SHAPES: Record<string, Shape> = {
   H7: shapeFromRows('#.#', '###', '#.#'),
   RING8: shapeFromRows('###', '#.#', '###'),
   GATE7: shapeFromRows('###', '#.#', '#.#'),
-};
+} satisfies Record<string, Shape>;
 
-const PLAIN_SHAPES = ['I3', 'V3', 'I4', 'L4', 'T4', 'S4', 'O4', 'P5', 'L5', 'T5', 'N5'];
-const HOLED_SHAPES = ['U5', 'C7', 'H7', 'RING8', 'GATE7', 'V5'];
-const CHIRAL_SHAPES = ['L4', 'S4', 'P5', 'F5', 'L5', 'N5'];
-const MASK_SHAPES = ['I3', 'V3', 'O4', 'I4'];
+export type ShapeName = keyof typeof SHAPES;
+
+const PLAIN_SHAPES: ShapeName[] = ['I3', 'V3', 'I4', 'L4', 'T4', 'S4', 'O4', 'P5', 'L5', 'T5', 'N5'];
+const HOLED_SHAPES: ShapeName[] = ['U5', 'C7', 'H7', 'RING8', 'GATE7', 'V5'];
+const CHIRAL_SHAPES: ShapeName[] = ['L4', 'S4', 'P5', 'F5', 'L5', 'N5'];
+const MASK_SHAPES: ShapeName[] = ['I3', 'V3', 'O4', 'I4'];
 
 // ---------------------------------------------------------------------------
 // Grids and pressing
@@ -407,8 +420,8 @@ export function solve(
       inkMask.set(ink, (inkMask.get(ink) ?? 0n) | (1n << BigInt(i)));
     }
   });
-  const inkIdx = blocks.map((_, i) => i).filter((i) => blocks[i].kind === 'ink');
-  const maskIdx = blocks.map((_, i) => i).filter((i) => blocks[i].kind === 'mask');
+  const inkIdx = blocks.map((_, i) => i).filter((i) => at(blocks, i).kind === 'ink');
+  const maskIdx = blocks.map((_, i) => i).filter((i) => at(blocks, i).kind === 'mask');
   const sizeOf = blocks.map((b) => b.shape.length);
 
   const found = new Map<string, Solution>();
@@ -419,7 +432,7 @@ export function solve(
   const maskCombos: Cand[][] = [[]];
   for (const mi of maskIdx) {
     const next: Cand[][] = [];
-    for (const combo of maskCombos) for (const c of cands[mi]) next.push([...combo, c]);
+    for (const combo of maskCombos) for (const c of at(cands, mi)) next.push([...combo, c]);
     maskCombos.splice(0, maskCombos.length, ...next);
   }
 
@@ -429,7 +442,10 @@ export function solve(
   // Two solutions are the same if every ink block sits in the same place. A mask can
   // often shift a cell or two with no visible effect, so its exact spot doesn't count.
   const solutionKey = (): string =>
-    inkIdx.map((i) => `${blocks[i].id}:${chosen[i]!.x},${chosen[i]!.y},${chosen[i]!.rot}`).join('|');
+    inkIdx.map((i) => {
+      const c = chosen[i]!;
+      return `${at(blocks, i).id}:${c.x},${c.y},${c.rot}`;
+    }).join('|');
 
   function feasible(remaining: number, resolved: bigint): boolean {
     const open = nonZero & ~resolved;
@@ -438,8 +454,8 @@ export function solve(
     const inks = new Set<number>();
     for (const i of inkIdx) {
       if (remaining & (1 << i)) {
-        capacity += sizeOf[i];
-        inks.add(blocks[i].ink);
+        capacity += at(sizeOf, i);
+        inks.add(at(blocks, i).ink);
       }
     }
     for (const [ink, m] of inkMask) if ((m & open) !== 0n && !inks.has(ink)) return false;
@@ -455,11 +471,11 @@ export function solve(
       if ((nonZero & ~resolved) !== 0n) return 0;
       const key = solutionKey();
       if (!found.has(key)) {
-        const order = [...peelOrder].reverse().map((i) => blocks[i].id);
+        const order = [...peelOrder].reverse().map((i) => at(blocks, i).id);
         const placements: Record<string, Placement> = {};
         blocks.forEach((b, i) => {
-          const c = chosen[i]!;
-          placements[b.id] = { x: c.x, y: c.y, rot: c.rot };
+          const c = chosen[i];
+          if (c) placements[b.id] = { x: c.x, y: c.y, rot: c.rot };
         });
         found.set(key, { order, placements });
       }
@@ -479,7 +495,7 @@ export function solve(
     let total = 0;
     for (let i = 0; i < n; i++) {
       if (!(remaining & (1 << i))) continue;
-      const block = blocks[i];
+      const block = at(blocks, i);
       if (block.kind === 'mask') {
         peelOrder.push(i);
         total += dfs(remaining & ~(1 << i), resolved, maskKey);
@@ -487,7 +503,7 @@ export function solve(
         continue;
       }
       const allowed = inkMask.get(block.ink) ?? 0n;
-      for (const c of cands[i]) {
+      for (const c of at(cands, i)) {
         const painted = c.bits & ~shield;
         if ((painted & ~resolved & ~allowed) !== 0n) continue;
         chosen[i] = c;
@@ -504,7 +520,7 @@ export function solve(
 
   const all = (1 << n) - 1;
   for (const combo of maskCombos) {
-    maskIdx.forEach((mi, k) => (chosen[mi] = combo[k]));
+    maskIdx.forEach((mi, k) => (chosen[mi] = at(combo, k)));
     const maskKey = combo.map((c) => `${c.x},${c.y},${c.rot}`).join('/');
     dfs(all, 0n, maskKey);
     if (found.size >= limit) break;
@@ -520,15 +536,15 @@ export function solve(
   let shield = 0n;
   if (sol) {
     for (const mi of maskIdx) {
-      const p = sol.placements[blocks[mi].id];
-      const c = cands[mi].find((k) => k.x === p.x && k.y === p.y && k.rot === p.rot);
+      const p = sol.placements[at(blocks, mi).id];
+      const c = p ? at(cands, mi).find((k) => k.x === p.x && k.y === p.y && k.rot === p.rot) : undefined;
       if (c) shield |= c.bits;
     }
   }
   for (const i of inkIdx) {
-    const allowed = inkMask.get(blocks[i].ink) ?? 0n;
+    const allowed = inkMask.get(at(blocks, i).ink) ?? 0n;
     let nearMiss = false;
-    for (const c of cands[i]) {
+    for (const c of at(cands, i)) {
       const painted = c.bits & ~shield;
       const wrong = painted & ~allowed;
       if (wrong === 0n) {
@@ -561,10 +577,22 @@ export interface Hint {
 }
 
 export function hint(solution: Solution, level: 1 | 2 | 3): Hint {
-  const last = solution.order[solution.order.length - 1];
+  const last = at(solution.order, solution.order.length - 1);
   if (level === 1) return { level, blockId: last };
-  if (level === 2) return { level, blockId: last, placement: solution.placements[last] };
+  if (level === 2) return { level, blockId: last, placement: placementOf(solution, last) };
   return { level, order: [...solution.order] };
+}
+
+/** A block's placement in a solution (throws if the solution doesn't include it). */
+export function placementOf(solution: Solution, blockId: string): Placement {
+  const p = solution.placements[blockId];
+  if (!p) throw new Error(`no placement for block ${blockId}`);
+  return p;
+}
+
+/** The solution as a press list, in order. */
+export function solutionPresses(solution: Solution): Press[] {
+  return solution.order.map((id) => ({ blockId: id, ...placementOf(solution, id) }));
 }
 
 // ---------------------------------------------------------------------------
@@ -591,15 +619,17 @@ export function rng(seed: number): () => number {
   };
 }
 
-function pick<T>(next: () => number, list: T[]): T {
-  return list[next() % list.length];
+function pick<T>(next: () => number, list: readonly T[]): T {
+  return at(list, next() % list.length);
 }
 
 function shuffle<T>(next: () => number, list: T[]): T[] {
   const a = [...list];
   for (let i = a.length - 1; i > 0; i--) {
     const j = next() % (i + 1);
-    [a[i], a[j]] = [a[j], a[i]];
+    const t = at(a, i);
+    a[i] = at(a, j);
+    a[j] = t;
   }
   return a;
 }
@@ -625,7 +655,7 @@ export interface DaySpec {
   /** Target difficulty band [min, max] for Grade.score. */
   band: [number, number];
   /** Optional fixed shapes for the tray (The People's Proof). */
-  shapes?: string[];
+  shapes?: ShapeName[];
 }
 
 const NO_TWIST: Rules = { rotation: false, mirrorCarving: false };
@@ -642,10 +672,13 @@ export const WEEK: Record<Weekday, DaySpec> = {
 
 /** Day of week for a "YYYY-MM-DD" key, integer arithmetic only (0 = Sunday). */
 export function weekdayOf(dayKey: string): Weekday {
-  const [y0, m, d] = dayKey.split('-').map((s) => parseInt(s, 10));
+  const parts = dayKey.split('-').map((s) => parseInt(s, 10));
+  const y0 = at(parts, 0);
+  const m = at(parts, 1);
+  const d = at(parts, 2);
   const t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
   const y = m < 3 ? y0 - 1 : y0;
-  const dow = (y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) + t[m - 1] + d) % 7;
+  const dow = (y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) + at(t, m - 1) + d) % 7;
   return dow as Weekday;
 }
 
@@ -655,7 +688,7 @@ export function weekdayOf(dayKey: string): Weekday {
 
 export function gradePuzzle(puzzle: Puzzle, solution: Solution, solved: SolveResult): Grade {
   const { w, h, blocks, rules } = puzzle;
-  const presses: Press[] = solution.order.map((id) => ({ blockId: id, ...solution.placements[id] }));
+  const presses: Press[] = solutionPresses(solution);
   // Count cells inked more than once.
   const hits = new Array<number>(w * h).fill(0);
   const masked = new Array<boolean>(w * h).fill(false);
@@ -668,7 +701,7 @@ export function gradePuzzle(puzzle: Puzzle, solution: Solution, solved: SolveRes
       for (const c of cells) masked[c] = true;
       return;
     }
-    for (const c of cells) if (!masked[c]) hits[c]++;
+    for (const c of cells) if (!masked[c]) hits[c] = at(hits, c) + 1;
     // Holes: cells inside this block's footprint it didn't ink, showing ink from earlier.
     const shape = printedShape(block, p.rot, rules);
     const b = bounds(shape);
@@ -677,7 +710,7 @@ export function gradePuzzle(puzzle: Puzzle, solution: Solution, solved: SolveRes
       for (let xx = 0; xx < b.w; xx++) {
         if (inShape.has(`${xx},${yy}`)) continue;
         const idx = (p.y + yy) * w + (p.x + xx);
-        const o = finalState.owner[idx];
+        const o = at(finalState.owner, idx);
         if (o >= 0 && o < i) holesShowing++;
       }
     }
@@ -706,11 +739,11 @@ export function gradePuzzle(puzzle: Puzzle, solution: Solution, solved: SolveRes
 
 const INK_COUNT = 4;
 
-function chooseShapes(next: () => number, spec: DaySpec): string[] {
+function chooseShapes(next: () => number, spec: DaySpec): ShapeName[] {
   if (spec.shapes && spec.shapes.length) return spec.shapes.slice(0, spec.blocks);
   const inkBlocks = spec.blocks - (spec.mask ? 1 : 0);
   const pool = spec.rules.mirrorCarving ? CHIRAL_SHAPES : PLAIN_SHAPES;
-  const names: string[] = [];
+  const names: ShapeName[] = [];
   if (spec.holes) names.push(pick(next, HOLED_SHAPES));
   if (spec.rules.mirrorCarving) {
     // Every block must look different in the mirror, or the twist does nothing.
@@ -750,7 +783,7 @@ export function generate(
     const inks = shuffle(next, [1, 2, 3, 4].slice(0, INK_COUNT));
     const blocks: Block[] = [];
     shapeNames.forEach((name, i) => {
-      blocks.push({ id: '', kind: 'ink', ink: inks[i % inks.length], shape: SHAPES[name] });
+      blocks.push({ id: '', kind: 'ink', ink: at(inks, i % inks.length), shape: SHAPES[name] });
     });
     if (spec.mask) blocks.push({ id: '', kind: 'mask', ink: 0, shape: SHAPES[pick(next, MASK_SHAPES)] });
 
@@ -798,7 +831,10 @@ export function generate(
     // Every ink block must show at least two cells.
     const visible = new Map<string, number>();
     state.owner.forEach((o) => {
-      if (o >= 0) visible.set(presses[o].blockId, (visible.get(presses[o].blockId) ?? 0) + 1);
+      if (o >= 0) {
+        const id = at(presses, o).blockId;
+        visible.set(id, (visible.get(id) ?? 0) + 1);
+      }
     });
     if (tray.some((b) => b.kind === 'ink' && (visible.get(b.id) ?? 0) < 2)) {
       reject('hidden block');
@@ -813,8 +849,8 @@ export function generate(
       const i = queue.pop()!;
       for (let j = 0; j < cover.length; j++) {
         if (seen.has(j)) continue;
-        for (const c of cover[i]) {
-          if (cover[j].has(c)) {
+        for (const c of at(cover, i)) {
+          if (at(cover, j).has(c)) {
             seen.add(j);
             queue.push(j);
             break;
@@ -867,7 +903,7 @@ export function generate(
       target: state.print,
       par: tray.length,
     };
-    const solution = solved.solutions[0];
+    const solution = at(solved.solutions, 0);
     const grade = gradePuzzle(puzzle, solution, solved);
     const inBand = grade.score >= spec.band[0] && grade.score <= spec.band[1];
     const result: GeneratedPuzzle = { puzzle, solution, grade, inBand, attempts: attempt };
