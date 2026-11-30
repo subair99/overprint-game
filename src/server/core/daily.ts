@@ -5,6 +5,7 @@
  */
 import { INK_NAMES_FOR_REPORT, ordinalOf } from './report';
 import { printNumber, shiftDay, todayKey } from './days';
+import { settleTitle, type Title } from './council';
 import { dayName, getDayPost, getGhost, getProof, getStats, type DayStats, type RedisLike } from './store';
 import type { GhostInk } from '../../shared/api';
 import type { Puzzle } from '../../shared/press';
@@ -25,6 +26,11 @@ export interface DailyResult {
   reportedOn: string | null;
 }
 
+/** Stop player-written text from being read as Reddit markdown. */
+export function escapeMd(text: string): string {
+  return text.replace(/([\\`*_~^>#|\[\]()!<-])/g, '\\$1');
+}
+
 export function postUrl(community: string, postId: string): string {
   return `https://www.reddit.com/r/${community}/comments/${postId.replace(/^t3_/, '')}/`;
 }
@@ -35,11 +41,16 @@ export function pressReport(opts: {
   stats: DayStats;
   ghost: GhostInk | null;
   puzzle: Puzzle;
+  title?: Title | null;
   nextUrl: string | null;
 }): string {
-  const { day, stats, ghost, puzzle, nextUrl } = opts;
+  const { day, stats, ghost, puzzle, nextUrl, title = null } = opts;
   const lines: string[] = [];
   lines.push(`**Press Report: Overprint #${printNumber(day)}, ${dayName(day)}**`);
+  if (title) {
+    lines.push('');
+    lines.push(`The Title Council named it *“${escapeMd(title.text)}”* (u/${title.by}, ${title.votes} ${title.votes === 1 ? 'ink' : 'inks'}).`);
+  }
   lines.push('');
   if (stats.editions === 0) {
     lines.push('No prints were pulled from this proof. It stays open in the Archive.');
@@ -88,12 +99,17 @@ export async function runDaily(deps: DailyDeps): Promise<DailyResult> {
   const yPost = await getDayPost(redis, yesterday);
   if (yPost && (await redis.incrBy(`guard:report:${yesterday}`, 1)) === 1) {
     const proof = await getProof(redis, yesterday, community);
-    const [stats, ghost] = await Promise.all([getStats(redis, yesterday), getGhost(redis, yesterday, proof.solution)]);
+    const [stats, ghost, title] = await Promise.all([
+      getStats(redis, yesterday),
+      getGhost(redis, yesterday, proof.solution),
+      settleTitle(redis, yesterday),
+    ]);
     const text = pressReport({
       day: yesterday,
       stats,
       ghost,
       puzzle: proof.puzzle,
+      title,
       nextUrl: todayPost ? postUrl(community, todayPost) : null,
     });
     await comment(yPost, text);

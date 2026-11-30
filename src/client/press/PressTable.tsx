@@ -55,6 +55,8 @@ export interface PressTableProps {
   /** Shown while the result is on its way. */
   submitting?: boolean;
   practice?: boolean;
+  /** Extra content under the result: the card, the Title Council. */
+  doneExtra?: ReactNode;
 }
 
 const GRADE_LABEL: Record<ProofGrade, string> = {
@@ -127,6 +129,7 @@ export function PressTable({
   result = null,
   submitting = false,
   practice = false,
+  doneExtra,
 }: PressTableProps) {
   const { w, h, blocks, rules, target, par } = puzzle;
 
@@ -382,7 +385,7 @@ export function PressTable({
       : null;
 
   return (
-    <div className="op-root" onKeyDown={onKeyDown}>
+    <div className={`op-root${solved ? ' op-root-done' : ''}`} onKeyDown={onKeyDown}>
       <header className="op-header">
         <h1 className="op-title">
           Overprint<span className="op-day">{dayName}</span>
@@ -565,6 +568,7 @@ export function PressTable({
             </div>
           ) : null}
           {ghostLine ? <div className="op-ghost-line">{ghostLine}</div> : null}
+          {doneExtra}
         </div>
       ) : (
         <div className="op-actions">

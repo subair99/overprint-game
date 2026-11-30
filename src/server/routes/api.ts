@@ -5,17 +5,25 @@ import type {
   ErrorResponse,
   HintRequest,
   HintResponse,
+  PinRequest,
+  PinResponse,
+  ProposeTitleRequest,
   SubmitRequest,
+  TitleIdRequest,
+  TitlesResponse,
   SubmitResponse,
   TodayResponse,
 } from '../../shared/api';
 import type { Action } from '../../shared/press';
+import { resultCard } from '../../shared/card';
+import { proposeTitle, removeTitle, titleBoard, voteTitle } from '../core/council';
 import { isDayKey, printNumber, todayKey } from '../core/days';
 import {
   GameError,
   dayName,
   editionCount,
   emptyPlay,
+  getDayPost,
   getGhost,
   getPlay,
   getPostDay,
@@ -152,6 +160,139 @@ api.post('/hint', async (c) => {
     const [user, proof] = await Promise.all([currentUser(), getProof(store, day, community())]);
     const result = await takeHint(store, day, practice ? null : user.id, proof.solution, level);
     return c.json<HintResponse>({ type: 'hint', hint: result.hint, hintsUsed: result.hintsUsed });
+  } catch (error) {
+    return fail(c, error);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Title Council (today's own print only, never practice)
+// ---------------------------------------------------------------------------
+
+async function scoredDay(requested: unknown): Promise<string> {
+  const { day, practice } = await resolveDay(requested);
+  if (practice) throw new GameError('The Title Council only sits for the post’s own print.', 403);
+  return day;
+}
+
+async function signedIn(): Promise<{ id: string; name: string }> {
+  const user = await currentUser();
+  if (!user.id || !user.name) throw new GameError('Log in to Reddit to take part.', 401);
+  return { id: user.id, name: user.name };
+}
+
+async function isModerator(name: string | null): Promise<boolean> {
+  if (!name) return false;
+  try {
+    const mods = await reddit.getModerators({ subredditName: community(), username: name }).all();
+    return mods.some((m) => m.username.toLowerCase() === name.toLowerCase());
+  } catch (error) {
+    console.warn('Moderator check failed:', error);
+    return false;
+  }
+}
+
+async function titlesFor(day: string): Promise<TitlesResponse> {
+  const user = await currentUser();
+  const [board, play, canModerate] = await Promise.all([
+    titleBoard(store, day, user.id),
+    user.id ? getPlay(store, day, user.id) : Promise.resolve(emptyPlay()),
+    isModerator(user.name),
+  ]);
+  return { type: 'titles', day, canTake: play.finished, canModerate, ...board };
+}
+
+api.get('/titles', async (c) => {
+  try {
+    return c.json<TitlesResponse>(await titlesFor(await scoredDay(c.req.query('day'))));
+  } catch (error) {
+    return fail(c, error);
+  }
+});
+
+api.post('/titles', async (c) => {
+  try {
+    const body = await c.req.json<Partial<ProposeTitleRequest>>();
+    if (typeof body.text !== 'string') throw new GameError('Write a title first.');
+    const day = await scoredDay(body.day);
+    const user = await signedIn();
+    await proposeTitle(store, { day, user: user.id, name: user.name, text: body.text });
+    return c.json<TitlesResponse>(await titlesFor(day));
+  } catch (error) {
+    return fail(c, error);
+  }
+});
+
+api.post('/titles/vote', async (c) => {
+  try {
+    const body = await c.req.json<Partial<TitleIdRequest>>();
+    if (typeof body.id !== 'string') throw new GameError('Pick a title.');
+    const day = await scoredDay(body.day);
+    const user = await signedIn();
+    await voteTitle(store, { day, user: user.id, id: body.id });
+    return c.json<TitlesResponse>(await titlesFor(day));
+  } catch (error) {
+    return fail(c, error);
+  }
+});
+
+api.post('/titles/remove', async (c) => {
+  try {
+    const body = await c.req.json<Partial<TitleIdRequest>>();
+    if (typeof body.id !== 'string') throw new GameError('Pick a title.');
+    const day = await scoredDay(body.day);
+    const user = await signedIn();
+    if (!(await isModerator(user.name))) throw new GameError('Only moderators can remove titles.', 403);
+    await removeTitle(store, day, body.id);
+    return c.json<TitlesResponse>(await titlesFor(day));
+  } catch (error) {
+    return fail(c, error);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Pin to wall: the player's result card as a comment on the day's post
+// ---------------------------------------------------------------------------
+
+api.post('/pin', async (c) => {
+  try {
+    const body = await c.req.json<Partial<PinRequest>>();
+    const day = await scoredDay(body.day);
+    const user = await signedIn();
+    const play = await getPlay(store, day, user.id);
+    if (!play.finished || !play.grade) throw new GameError('Pull your print first.', 403);
+    const postId = context.postId ?? (await getDayPost(store, day));
+    if (!postId) throw new GameError('This print has no post to pin to.', 404);
+
+    const guard = `pinned:${day}:${user.id}`;
+    if ((await store.incrBy(guard, 1)) > 1) throw new GameError('Your print is already on the wall.', 409);
+
+    const proof = await getProof(store, day, community());
+    const card = resultCard({
+      number: printNumber(day),
+      dayName: dayName(day),
+      grade: play.grade,
+      presses: play.presses,
+      hintsUsed: play.hintsUsed,
+      par: proof.puzzle.par,
+      edition: play.edition,
+      editions: await editionCount(store, day),
+      streak: await getStreak(store, user.id, todayKey()),
+    });
+    const id = postId as `t3_${string}`;
+    try {
+      await reddit.submitComment({ id, text: card.join('\n\n'), runAs: 'USER' });
+      return c.json<PinResponse>({ type: 'pin', asUser: true });
+    } catch (error) {
+      console.warn('Pin as user failed, posting as the app:', error);
+    }
+    try {
+      await reddit.submitComment({ id, text: [`u/${user.name} pulled a print:`, ...card].join('\n\n') });
+      return c.json<PinResponse>({ type: 'pin', asUser: false });
+    } catch (error) {
+      await store.set(guard, '0');
+      throw error;
+    }
   } catch (error) {
     return fail(c, error);
   }

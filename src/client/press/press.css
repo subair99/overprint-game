@@ -473,3 +473,194 @@ body {
     font-size: 14px;
   }
 }
+
+/* ---- Finished print: the page can scroll to show the card and the council ---- */
+
+.op-root.op-root-done {
+  height: auto;
+  min-height: 100dvh;
+  overflow: visible;
+  touch-action: auto;
+  user-select: text;
+  -webkit-user-select: text;
+  padding-bottom: 24px;
+}
+
+.op-btn-small {
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.op-card {
+  margin-top: 10px;
+  width: 100%;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.op-card-text {
+  margin: 0;
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--paper);
+  border: 1px dashed var(--paper-edge);
+  box-shadow: 0 1px 0 var(--paper-edge);
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+  white-space: pre-wrap;
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+.op-card-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.op-card-note,
+.op-council-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.op-council {
+  margin-top: 14px;
+  width: 100%;
+  max-width: 340px;
+  text-align: left;
+  border-top: 1px solid var(--paper-edge);
+  padding-top: 12px;
+}
+
+.op-council-head {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.op-council-sub {
+  margin: 4px 0 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.op-council-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.op-council-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1.5px solid var(--text);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+}
+
+.op-council-input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.op-council-empty {
+  margin: 0;
+  font-size: 13px;
+  font-style: italic;
+  color: var(--muted);
+}
+
+.op-council-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.op-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--paper);
+  border-radius: 6px;
+}
+
+.op-title-row.is-inked {
+  box-shadow: inset 3px 0 0 var(--ink-pink);
+}
+
+.op-title-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.op-title-by {
+  display: block;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.op-title-votes {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 14px;
+  min-width: 2ch;
+  text-align: right;
+}
+
+.op-ink-btn {
+  appearance: none;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-pink);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.op-ink-btn:disabled {
+  cursor: default;
+}
+
+.op-ink-btn:focus-visible,
+.op-title-remove:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.op-ink-btn-off {
+  display: inline-block;
+}
+
+.op-title-remove {
+  appearance: none;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 18px;
+  cursor: pointer;
+}

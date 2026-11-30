@@ -80,3 +80,49 @@ export interface HintResponse {
   hint: Hint;
   hintsUsed: number;
 }
+
+// ---- Step 7: Title Council and Pin to wall ----
+
+export interface TitleEntry {
+  id: string;
+  text: string;
+  by: string;
+  votes: number;
+  /** Proposed by this player. */
+  mine: boolean;
+}
+
+export interface TitlesResponse {
+  type: 'titles';
+  day: string;
+  /** False once the day's job has settled the winner. */
+  open: boolean;
+  /** Only players who have pulled the print can propose and vote. */
+  canTake: boolean;
+  canModerate: boolean;
+  titles: TitleEntry[];
+  total: number;
+  myTitle: string | null;
+  myVote: string | null;
+  winner: { text: string; by: string; votes: number } | null;
+}
+
+export interface ProposeTitleRequest {
+  day: string;
+  text: string;
+}
+
+export interface TitleIdRequest {
+  day: string;
+  id: string;
+}
+
+export interface PinRequest {
+  day: string;
+}
+
+export interface PinResponse {
+  type: 'pin';
+  /** Posted as the player; false means the app posted it on their behalf. */
+  asUser: boolean;
+}

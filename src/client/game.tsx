@@ -2,7 +2,10 @@ import './index.css';
 import { StrictMode, useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { solutionPresses, type Action, type Hint } from '../shared/press';
-import type { ErrorResponse, HintResponse, SubmitResponse, TodayResponse } from '../shared/api';
+import type { ErrorResponse, HintResponse, PinResponse, SubmitResponse, TodayResponse } from '../shared/api';
+import { resultCard } from '../shared/card';
+import { Council } from './press/Council';
+import { ShareCard } from './press/ShareCard';
 import { PressTable, type PrintResult } from './press/PressTable';
 import './press/press.css';
 
@@ -107,6 +110,12 @@ function App() {
     [data],
   );
 
+  const onPin = useCallback(async (): Promise<string> => {
+    if (!data) throw new Error('Nothing to pin yet.');
+    const r = await call<PinResponse>('/api/pin', { day: data.day });
+    return r.asUser ? 'Pinned to the post’s comments.' : 'Pinned to the comments by the press on your behalf.';
+  }, [data]);
+
   const restore = useMemo(
     () => (data?.play.finished && data.solution ? solutionPresses(data.solution) : undefined),
     [data],
@@ -119,6 +128,17 @@ function App() {
       </div>
     );
   }
+
+  const scored = Boolean(result?.edition) && !data.practice && Boolean(data.username);
+  const doneExtra = result ? (
+    <>
+      <ShareCard
+        lines={resultCard({ number: data.number, dayName: data.dayName, ...result })}
+        {...(scored ? { onPin } : {})}
+      />
+      {scored ? <Council day={data.day} /> : null}
+    </>
+  ) : null;
 
   const picker = SHOW_DAY_PICKER ? (
     <span className="op-daypick">
@@ -147,6 +167,7 @@ function App() {
         result={result}
         submitting={submitting}
         practice={data.practice}
+        doneExtra={doneExtra}
       />
       {error ? (
         <p className="op-error" role="alert">
