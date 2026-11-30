@@ -1,4 +1,5 @@
 import './index.css';
+import './fonts';
 import { StrictMode, useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { solutionPresses, type Action, type Hint } from '../shared/press';

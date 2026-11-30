@@ -222,6 +222,24 @@ export function PressTable({
     return block ? coverage(w, h, block, g.placement, rules) : null;
   }, [result, solved, blocks, rules, w, h]);
 
+  /** The outline of the Ghost Ink block: only the edges that face outside it. */
+  const ghostEdges = useMemo(() => {
+    if (!ghostCells) return null;
+    const set = new Set(ghostCells);
+    const edges: [number, number, number, number][] = [];
+    for (const i of ghostCells) {
+      const x = (i % w) * CELL;
+      const y = Math.floor(i / w) * CELL;
+      const cx = i % w;
+      const cy = Math.floor(i / w);
+      if (cy === 0 || !set.has(i - w)) edges.push([x, y, x + CELL, y]);
+      if (cy === h - 1 || !set.has(i + w)) edges.push([x, y + CELL, x + CELL, y + CELL]);
+      if (cx === 0 || !set.has(i - 1)) edges.push([x, y, x, y + CELL]);
+      if (cx === w - 1 || !set.has(i + 1)) edges.push([x + CELL, y, x + CELL, y + CELL]);
+    }
+    return edges;
+  }, [ghostCells, w, h]);
+
   const askHint = async () => {
     if (!onHint || hintBusy || solved || hintsUsed >= 3) return;
     const level = (hintsUsed + 1) as 1 | 2 | 3;
@@ -400,21 +418,13 @@ export function PressTable({
         <svg className="op-proof" viewBox={`0 0 ${w * CELL} ${h * CELL}`} role="img" aria-label="Today's proof, the print to match">
           <SheetDefs id="op-proof" />
           <InkLayer id="op-proof" w={w} h={h} cells={target} patterns={patterns} />
-          {ghostCells
-            ? ghostCells.map((i) => (
-                <rect
-                  key={`gh${i}`}
-                  x={(i % w) * CELL}
-                  y={Math.floor(i / w) * CELL}
-                  width={CELL}
-                  height={CELL}
-                  fill="rgba(214, 120, 60, 0.38)"
-                  stroke="rgba(160, 80, 30, 0.6)"
-                  strokeWidth="0.4"
-                  strokeDasharray="1.2 0.8"
-                />
-              ))
-            : null}
+          {ghostEdges ? (
+            <g className="op-ghost-outline" aria-hidden="true">
+              {ghostEdges.map(([x1, y1, x2, y2]) => (
+                <line key={`ge${x1},${y1},${x2},${y2}`} x1={x1} y1={y1} x2={x2} y2={y2} />
+              ))}
+            </g>
+          ) : null}
         </svg>
         <button type="button" className="op-toggle" onClick={() => setPatterns((p) => !p)} aria-pressed={patterns}>
           {patterns ? 'Colours' : 'Patterns'}
@@ -427,7 +437,7 @@ export function PressTable({
         {headerExtra}
       </div>
 
-      <p className="op-note" aria-live="polite">
+      <p className={`op-note${note ? '' : ' op-note-empty'}`} aria-live="polite">
         {note}
       </p>
 

@@ -1,4 +1,5 @@
 import './index.css';
+import './fonts';
 import './press/press.css';
 
 import { requestExpandedMode } from '@devvit/web/client';

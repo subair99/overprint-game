@@ -664,3 +664,35 @@ body {
   font-size: 18px;
   cursor: pointer;
 }
+
+/* ---- Step 8 visual pass ---- */
+
+/* Ghost Ink: a dashed amber outline around the block most printers pressed first. */
+.op-ghost-outline line {
+  stroke: #c25e12;
+  stroke-width: 0.9;
+  stroke-dasharray: 1.6 1;
+  stroke-linecap: square;
+}
+
+/* Finished print: a smaller sheet, no empty note line, no stretched gaps. */
+.op-root-done .op-note-empty {
+  display: none;
+}
+
+.op-root-done .op-paper-wrap {
+  flex: none;
+}
+
+.op-root-done .op-paper {
+  width: min(100%, 250px);
+  cursor: default;
+}
+
+/* The inline post fills its frame exactly, so the content sits in the middle. */
+.op-splash {
+  position: fixed;
+  inset: 0;
+  min-height: 0;
+  overflow: hidden;
+}
