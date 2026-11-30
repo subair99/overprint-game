@@ -32,6 +32,13 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/example-form"
+      },
+      {
+        "label": "Run the daily job now",
+        "description": "Post today's proof if missing and add yesterday's Press Report",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/scheduler/run-now"
       }
     ]
   },
@@ -47,5 +54,13 @@
   },
   "dev": {
     "subreddit": "overprint_game_dev"
+  },
+  "scheduler": {
+    "tasks": {
+      "daily-press": {
+        "endpoint": "/internal/scheduler/daily",
+        "cron": "0 0 * * *"
+      }
+    }
   }
 }

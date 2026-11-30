@@ -70,6 +70,31 @@ export function dayName(day: string): string {
 
 export async function setPostDay(redis: RedisLike, postId: string, day: string): Promise<void> {
   await redis.set(`post:${postId}`, day);
+  // The first post made for a day is that day's official post (for reports and links).
+  if (!(await redis.get(`daypost:${day}`))) await redis.set(`daypost:${day}`, postId);
+}
+
+export async function getDayPost(redis: RedisLike, day: string): Promise<string | null> {
+  return (await redis.get(`daypost:${day}`)) ?? null;
+}
+
+export interface DayStats {
+  editions: number;
+  clean: number;
+  artist: number;
+  working: number;
+  studio: number;
+}
+
+export async function getStats(redis: RedisLike, day: string): Promise<DayStats> {
+  const h = (await redis.hGetAll(`stats:${day}`)) ?? {};
+  return {
+    editions: await editionCount(redis, day),
+    clean: Number(h.clean ?? 0),
+    artist: Number(h.artist ?? 0),
+    working: Number(h.working ?? 0),
+    studio: Number(h.studio ?? 0),
+  };
 }
 
 export async function getPostDay(redis: RedisLike, postId: string): Promise<string | null> {
