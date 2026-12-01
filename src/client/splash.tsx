@@ -5,7 +5,7 @@ import './press/press.css';
 import { requestExpandedMode } from '@devvit/web/client';
 import { StrictMode, useEffect, useState, type MouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { ErrorResponse, TodayResponse } from '../shared/api';
+import type { Broadside, ErrorResponse, TodayResponse } from '../shared/api';
 import type { ProofGrade } from '../shared/press';
 import { CELL, InkLayer, SheetDefs } from './press/Sheet';
 
@@ -32,6 +32,8 @@ export const Splash = () => {
   }, []);
 
   const open = (e: MouseEvent) => requestExpandedMode(e.nativeEvent, 'game');
+
+  if (data?.broadside) return <BroadsideSheet b={data.broadside} onOpen={open} />;
 
   const p = data?.puzzle;
   const finished = data?.play.finished ?? false;
@@ -71,6 +73,46 @@ export const Splash = () => {
     </div>
   );
 };
+
+/** A Sunday Broadside post: the week's seven prints on one sheet. */
+function BroadsideSheet({ b, onOpen }: { b: Broadside; onOpen: (e: MouseEvent) => void }) {
+  return (
+    <div className="op-splash op-broadside">
+      <div className="op-bs-head">
+        <h1 className="op-splash-title">The Sunday Broadside</h1>
+        <p className="op-splash-day">
+          {b.prints} {b.prints === 1 ? 'print' : 'prints'} pulled
+          {b.busiest ? ` · busiest #${b.busiest}` : ''}
+          {b.hardest ? ` · hardest #${b.hardest}` : ''}
+        </p>
+      </div>
+      <ol className="op-bs-row">
+        {b.days.map((d) => (
+          <li key={d.day} className="op-bs-print">
+            <svg viewBox={`0 0 ${d.w * CELL} ${d.h * CELL}`} role="img" aria-label={`Print ${d.number}, ${d.dayName}`}>
+              <SheetDefs id={`bs-${d.day}`} />
+              <InkLayer id={`bs-${d.day}`} w={d.w} h={d.h} cells={d.target} patterns={false} />
+            </svg>
+            <span className="op-bs-no">#{d.number}</span>
+            <span className="op-bs-title">{d.title ? `“${d.title}”` : d.dayName}</span>
+            <span className="op-bs-count">
+              {d.editions ? (
+                <>
+                  {d.editions} pulled<span className="op-bs-clean"> · {d.cleanPct}% clean</span>
+                </>
+              ) : (
+                'unpulled'
+              )}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <button type="button" className="op-btn op-btn-press op-splash-btn" onClick={onOpen}>
+        Pull today’s print
+      </button>
+    </div>
+  );
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

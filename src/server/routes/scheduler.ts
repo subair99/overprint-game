@@ -1,8 +1,9 @@
 import { Hono } from 'hono';
 import type { UiResponse } from '@devvit/web/shared';
 import { context, reddit, redis } from '@devvit/web/server';
-import { createPost } from '../core/post';
-import { runDaily } from '../core/daily';
+import { createBroadsidePost, createPost } from '../core/post';
+import { shiftDay, todayKey } from '../core/days';
+import { pullBroadside, runDaily } from '../core/daily';
 import type { RedisLike } from '../core/store';
 
 export const scheduler = new Hono();
@@ -23,6 +24,7 @@ function runDailyNow() {
     community: context.subredditName ?? 'overprint',
     createPostFor: (day) => createPost(day),
     comment: stickyComment,
+    postBroadside: createBroadsidePost,
   });
 }
 
@@ -50,5 +52,25 @@ scheduler.post('/run-now', async (c) => {
   } catch (error) {
     console.error('daily job failed:', error);
     return c.json<UiResponse>({ showToast: 'Daily job failed (see logs)' }, 400);
+  }
+});
+
+/** Mod menu "Pull a Broadside now": the last seven days, ending yesterday. For testing and demos. */
+scheduler.post('/broadside-now', async (c) => {
+  try {
+    const id = await pullBroadside(
+      redis as unknown as RedisLike,
+      context.subredditName ?? 'overprint',
+      shiftDay(todayKey(), -1),
+      createBroadsidePost,
+      stickyComment,
+    );
+    return c.json<UiResponse>(
+      { navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${id.replace(/^t3_/, '')}` },
+      200,
+    );
+  } catch (error) {
+    console.error('Broadside failed:', error);
+    return c.json<UiResponse>({ showToast: 'Broadside failed (see logs)' }, 400);
   }
 });

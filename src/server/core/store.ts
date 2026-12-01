@@ -16,9 +16,11 @@
 import {
   WEEK,
   dailyPuzzle,
+  peoplesShapes,
   hint as makeHint,
   proofGrade,
   replay,
+  shapeNameOf,
   weekdayOf,
   type Action,
   type GeneratedPuzzle,
@@ -26,10 +28,11 @@ import {
   type Placement,
   type ProofGrade,
   type Puzzle,
+  type ShapeName,
   type Solution,
 } from '../../shared/press';
 import type { GhostInk, PlayState } from '../../shared/api';
-import { shiftDay, weekIndex } from './days';
+import { LAUNCH_DAY, shiftDay, weekIndex } from './days';
 
 export interface RedisLike {
   get(key: string): Promise<string | undefined | null>;
@@ -54,10 +57,44 @@ export async function getProof(redis: RedisLike, day: string, community: string)
   const key = `proof:${day}`;
   const cached = await redis.get(key);
   if (cached) return JSON.parse(cached) as StoredProof;
-  const generated: GeneratedPuzzle = dailyPuzzle(day, community);
+  const generated = weekdayOf(day) === 6 ? await peoplesProof(redis, day, community) : dailyPuzzle(day, community);
   const stored: StoredProof = { puzzle: generated.puzzle, solution: generated.solution };
   await redis.set(key, JSON.stringify(stored));
   return stored;
+}
+
+/**
+ * Saturday, The People's Proof: the tray is made of the week's Ghost Ink blocks
+ * (Monday to Friday, the block most printers pressed first). Days nobody played
+ * lend their first block instead. Built once, the first time Saturday is opened.
+ */
+async function peoplesProof(redis: RedisLike, day: string, community: string): Promise<GeneratedPuzzle> {
+  const spec = WEEK[6];
+  const ghosts: ShapeName[] = [];
+  const weekShapes: ShapeName[] = [];
+  for (let back = 5; back >= 1; back--) {
+    const d = shiftDay(day, -back);
+    if (d < LAUNCH_DAY) continue;
+    const proof = await getProof(redis, d, community);
+    const ghost = await getGhost(redis, d, proof.solution);
+    const ghostBlock = ghost ? proof.puzzle.blocks.find((b) => b.id === ghost.blockId) : undefined;
+    const ghostName = ghostBlock && ghostBlock.kind === 'ink' ? shapeNameOf(ghostBlock.shape) : null;
+    if (ghostName) ghosts.push(ghostName);
+    for (const id of proof.solution.order) {
+      const b = proof.puzzle.blocks.find((x) => x.id === id);
+      const name = b && b.kind === 'ink' ? shapeNameOf(b.shape) : null;
+      if (name) weekShapes.push(name);
+    }
+  }
+  const shapes = peoplesShapes(ghosts, weekShapes, spec.blocks);
+  if (shapes.length === spec.blocks) {
+    try {
+      return dailyPuzzle(day, community, { shapes });
+    } catch (error) {
+      console.warn(`People's Proof could not use the week's shapes (${shapes.join(', ')}):`, error);
+    }
+  }
+  return dailyPuzzle(day, community);
 }
 
 export function dayName(day: string): string {

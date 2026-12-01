@@ -177,6 +177,7 @@ function App() {
         submitting={submitting}
         practice={data.practice}
         doneExtra={doneExtra}
+        peoples={data.dayName === "The People's Proof"}
       />
       {error ? (
         <p className="op-error" role="alert">

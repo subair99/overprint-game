@@ -57,6 +57,8 @@ export interface PressTableProps {
   practice?: boolean;
   /** Extra content under the result: the card, the Title Council. */
   doneExtra?: ReactNode;
+  /** Saturday: the tray is the week's Ghost Inks. */
+  peoples?: boolean;
 }
 
 const GRADE_LABEL: Record<ProofGrade, string> = {
@@ -88,8 +90,10 @@ interface Twist {
 }
 
 /** Today's twists, shown as chips under the proof. Tap one to read what it does. */
-function twistsOf(p: Puzzle): Twist[] {
+function twistsOf(p: Puzzle, peoples = false): Twist[] {
   const out: Twist[] = [];
+  if (peoples)
+    out.push({ key: 'ppl', icon: '☰', label: "People's tray", text: 'Today’s blocks are this week’s Ghost Inks: the blocks most printers reached for first.' });
   if (p.rules.rotation) out.push({ key: 'rot', icon: '↻', label: 'Rotate', text: 'Blocks can turn today: tap Rotate, or press R.' });
   if (p.rules.mirrorCarving)
     out.push({ key: 'mir', icon: '⇋', label: 'Mirror', text: 'Every block prints reversed, the way a real woodcut does.' });
@@ -145,6 +149,7 @@ export function PressTable({
   submitting = false,
   practice = false,
   doneExtra,
+  peoples = false,
 }: PressTableProps) {
   const { w, h, blocks, rules, target, par } = puzzle;
 
@@ -159,7 +164,7 @@ export function PressTable({
   const [patterns, setPatterns] = useState(false);
   const [pressing, setPressing] = useState(false);
   const [firstVisit] = useState(() => !readSeen());
-  const twists = useMemo(() => twistsOf(puzzle), [puzzle]);
+  const twists = useMemo(() => twistsOf(puzzle, peoples), [puzzle, peoples]);
   const [hints, setHints] = useState<Hint[]>([]);
   const [hintsUsed, setHintsUsed] = useState(0);
   const [hintBusy, setHintBusy] = useState(false);

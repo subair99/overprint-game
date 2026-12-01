@@ -39,6 +39,13 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/scheduler/run-now"
+      },
+      {
+        "label": "Pull a Broadside now",
+        "description": "Post a Broadside for the seven days ending yesterday",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/scheduler/broadside-now"
       }
     ]
   },

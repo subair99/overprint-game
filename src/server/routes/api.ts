@@ -18,6 +18,7 @@ import type {
 } from '../../shared/api';
 import type { Action } from '../../shared/press';
 import { resultCard } from '../../shared/card';
+import { getBroadside } from '../core/broadside';
 import { getWinner, proposeTitle, removeTitle, titleBoard, voteTitle } from '../core/council';
 import { LAUNCH_DAY, isDayKey, printNumber, shiftDay, todayKey } from '../core/days';
 import {
@@ -119,6 +120,7 @@ api.get('/today', async (c) => {
       solution: finished ? proof.solution : null,
       ghost,
       pinned,
+      broadside: await getBroadside(store, context.postId),
     });
   } catch (error) {
     return fail(c, error);

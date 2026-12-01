@@ -918,6 +918,32 @@ export function generate(
   throw new Error(`could not generate a proof for ${seedText}`);
 }
 
+/** The library name of a carved shape, whatever way round it is turned. Null if it isn't one of ours. */
+export function shapeNameOf(shape: Shape): ShapeName | null {
+  const keys = new Set<string>();
+  for (let t = 0; t < 4; t++) {
+    keys.add(shapeKey(rotate(shape, t)));
+    keys.add(shapeKey(rotate(mirror(shape), t)));
+  }
+  for (const name of Object.keys(SHAPES) as ShapeName[]) {
+    if (keys.has(shapeKey(SHAPES[name]))) return name;
+  }
+  return null;
+}
+
+/**
+ * The People's Proof tray: the week's Ghost Ink shapes first (the blocks most printers
+ * reached for), then other shapes the week used, without repeats.
+ */
+export function peoplesShapes(ghosts: ShapeName[], weekShapes: ShapeName[], count: number): ShapeName[] {
+  const out: ShapeName[] = [];
+  for (const s of [...ghosts, ...weekShapes]) {
+    if (!out.includes(s)) out.push(s);
+    if (out.length === count) break;
+  }
+  return out;
+}
+
 /** Today's proof for a community. The subreddit is part of the seed, so communities differ. */
 export function dailyPuzzle(dayKey: string, community: string, overrides: Partial<DaySpec> = {}): GeneratedPuzzle {
   const spec = { ...WEEK[weekdayOf(dayKey)], ...overrides };

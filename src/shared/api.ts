@@ -49,6 +49,8 @@ export interface TodayResponse {
   ghost: GhostInk | null;
   /** This player has already pinned today's card to the post. */
   pinned: boolean;
+  /** Set when this post is a Sunday Broadside rather than a daily print. */
+  broadside: Broadside | null;
 }
 
 export interface SubmitRequest {
@@ -149,4 +151,30 @@ export interface ArchiveResponse {
   /** The post's own day; the Archive lists the days before it. */
   today: string;
   prints: ArchivePrint[];
+}
+
+// ---- Step 9: the Sunday Broadside ----
+
+export interface BroadsideDay {
+  day: string;
+  number: number;
+  dayName: string;
+  w: number;
+  h: number;
+  target: Ink[];
+  title: string | null;
+  editions: number;
+  /** Share of prints that were Clean Proofs, 0–100; null if nobody printed. */
+  cleanPct: number | null;
+}
+
+export interface Broadside {
+  /** First and last day covered. */
+  from: string;
+  to: string;
+  days: BroadsideDay[];
+  prints: number;
+  /** Print number of the busiest day and of the hardest (lowest clean share). */
+  busiest: number | null;
+  hardest: number | null;
 }

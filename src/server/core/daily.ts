@@ -3,12 +3,15 @@
  *  1. post today's proof (once per day, guarded),
  *  2. comment yesterday's Press Report on yesterday's post (once per day, guarded).
  */
-import { INK_NAMES_FOR_REPORT, ordinalOf } from './report';
+import { escapeMd, ghostSentence } from './report';
+
+export { escapeMd, ghostSentence };
 import { printNumber, shiftDay, todayKey } from './days';
+import { broadsideText, composeBroadside, saveBroadside } from './broadside';
 import { settleTitle, type Title } from './council';
 import { dayName, getDayPost, getGhost, getProof, getStats, type DayStats, type RedisLike } from './store';
-import type { GhostInk } from '../../shared/api';
-import type { Puzzle } from '../../shared/press';
+import type { Broadside, GhostInk } from '../../shared/api';
+import { weekdayOf, type Puzzle } from '../../shared/press';
 
 export interface DailyDeps {
   redis: RedisLike;
@@ -17,6 +20,8 @@ export interface DailyDeps {
   createPostFor: (day: string) => Promise<{ id: string }>;
   /** Add a comment to a post, stickied if possible. */
   comment: (postId: string, text: string) => Promise<void>;
+  /** Create the custom post that shows a Broadside (Mondays only). */
+  postBroadside?: (b: Broadside) => Promise<{ id: string }>;
   now?: Date;
 }
 
@@ -24,11 +29,7 @@ export interface DailyResult {
   day: string;
   postedId: string | null;
   reportedOn: string | null;
-}
-
-/** Stop player-written text from being read as Reddit markdown. */
-export function escapeMd(text: string): string {
-  return text.replace(/([\\`*_~^>#|\[\]()!<-])/g, '\\$1');
+  broadsideId: string | null;
 }
 
 export function postUrl(community: string, postId: string): string {
@@ -63,20 +64,16 @@ export function pressReport(opts: {
     lines.push(
       `Clean ${stats.clean} · Artist's ${stats.artist} · Working ${stats.working} · Studio ${stats.studio}`,
     );
-    if (ghost) {
-      const block = puzzle.blocks.find((b) => b.id === ghost.blockId);
-      const ink = block ? INK_NAMES_FOR_REPORT[block.ink] ?? 'mystery' : 'mystery';
+    const g = ghostSentence(ghost, puzzle);
+    if (g) {
       lines.push('');
-      lines.push(
-        ghost.truePosition === 1
-          ? `Ghost Ink: ${ghost.count} of ${ghost.total} printers started with the ${ink} block, and they were right.`
-          : `Ghost Ink: ${ghost.count} of ${ghost.total} printers started with the ${ink} block. >!It went down ${ordinalOf(ghost.truePosition)}.!<`,
-      );
+      lines.push(g);
     }
   }
   if (nextUrl) {
     lines.push('');
-    lines.push(`Today's proof is up: ${nextUrl}`);
+    const next = shiftDay(day, 1);
+    lines.push(`Today's proof is up: [Overprint #${printNumber(next)} · ${dayName(next)}](${nextUrl})`);
   }
   return lines.join('\n');
 }
@@ -85,7 +82,7 @@ export async function runDaily(deps: DailyDeps): Promise<DailyResult> {
   const { redis, community, createPostFor, comment } = deps;
   const today = todayKey(deps.now ?? new Date());
   const yesterday = shiftDay(today, -1);
-  const result: DailyResult = { day: today, postedId: null, reportedOn: null };
+  const result: DailyResult = { day: today, postedId: null, reportedOn: null, broadsideId: null };
 
   // 1. Today's post, once. A post made earlier from the mod menu counts.
   let todayPost = await getDayPost(redis, today);
@@ -115,5 +112,25 @@ export async function runDaily(deps: DailyDeps): Promise<DailyResult> {
     await comment(yPost, text);
     result.reportedOn = yPost;
   }
+
+  // 3. Monday: the Sunday Broadside for the week that just closed, once.
+  if (deps.postBroadside && weekdayOf(today) === 1 && (await redis.incrBy(`guard:broadside:${yesterday}`, 1)) === 1) {
+    result.broadsideId = await pullBroadside(redis, community, yesterday, deps.postBroadside, comment);
+  }
   return result;
+}
+
+/** Compose the week ending `to`, post it, save it for the splash, and add the week in words. */
+export async function pullBroadside(
+  redis: RedisLike,
+  community: string,
+  to: string,
+  post: (b: Broadside) => Promise<{ id: string }>,
+  comment: (postId: string, text: string) => Promise<void>,
+): Promise<string> {
+  const b = await composeBroadside(redis, community, to);
+  const created = await post(b);
+  await saveBroadside(redis, created.id, b);
+  await comment(created.id, await broadsideText(redis, community, b));
+  return created.id;
 }
