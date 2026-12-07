@@ -44,6 +44,8 @@ interface StoredTitle {
 /** Trim, drop control characters, and collapse runs of spaces. */
 export function cleanTitle(raw: string): string {
   return raw
+    // Stripping control characters is the point here.
+    // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();

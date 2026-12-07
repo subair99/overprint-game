@@ -27,13 +27,6 @@
         "endpoint": "/internal/menu/post-create"
       },
       {
-        "label": "Example form",
-        "description": "Show a simple form",
-        "location": "subreddit",
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/example-form"
-      },
-      {
         "label": "Run the daily job now",
         "description": "Post today's proof if missing and add yesterday's Press Report",
         "location": "subreddit",
@@ -48,9 +41,6 @@
         "endpoint": "/internal/scheduler/broadside-now"
       }
     ]
-  },
-  "forms": {
-    "exampleForm": "/internal/form/example-submit"
   },
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install"

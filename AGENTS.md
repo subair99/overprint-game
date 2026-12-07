@@ -3,7 +3,7 @@ You are writing a Devvit web application that will be executed on Reddit.com.
 ## Tech Stack
 
 - **Frontend**: React 19, Tailwind CSS 4, Vite
-- **Backend**: Node.js v22 serverless environment (Devvit), Hono, TRPC
+- **Backend**: Node.js v24 serverless environment (Devvit), Hono, TRPC
 - **Communication**: tRPC v11 for end-to-end type safety
 
 ## Layout & Architecture

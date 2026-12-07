@@ -12,7 +12,7 @@ export function ordinalOf(n: number): string {
 
 /** Stop player-written text from being read as Reddit markdown. */
 export function escapeMd(text: string): string {
-  return text.replace(/([\\`*_~^>#|\[\]()!<-])/g, '\\$1');
+  return text.replace(/([\\`*_~^>#|[\]()!<-])/g, '\\$1');
 }
 
 /** The Ghost Ink line, in plain words. The true position stays behind a spoiler tag. */

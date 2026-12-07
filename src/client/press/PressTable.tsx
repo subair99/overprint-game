@@ -153,40 +153,28 @@ export function PressTable({
 }: PressTableProps) {
   const { w, h, blocks, rules, target, par } = puzzle;
 
-  const [stack, setStack] = useState<Press[]>([]);
+  // Initial state comes from props; the parent keys this component by day and
+  // restore state, so a new puzzle or a restored print mounts a fresh table.
+  const [stack, setStack] = useState<Press[]>(() => initialStack ?? []);
   const [actions, setActions] = useState<Action[]>([]);
-  const [presses, setPresses] = useState(0);
+  const [presses, setPresses] = useState(() => initialPresses ?? 0);
   const [selected, setSelected] = useState<string | null>(null);
   const [rots, setRots] = useState<Record<string, number>>({});
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [note, setNote] = useState<string>('');
+  const [firstVisit] = useState(() => !readSeen());
+  const [note, setNote] = useState<string>(() =>
+    locked ? '' : firstVisit ? 'Pick a block, place it on the paper, then press.' : twistNote(puzzle),
+  );
   const [patterns, setPatterns] = useState(false);
   const [pressing, setPressing] = useState(false);
-  const [firstVisit] = useState(() => !readSeen());
   const twists = useMemo(() => twistsOf(puzzle, peoples), [puzzle, peoples]);
   const [hints, setHints] = useState<Hint[]>([]);
-  const [hintsUsed, setHintsUsed] = useState(0);
+  const [hintsUsed, setHintsUsed] = useState(() => initialHints ?? 0);
   const [hintBusy, setHintBusy] = useState(false);
 
   const paperRef = useRef<SVGSVGElement | null>(null);
-  const solvedReported = useRef(false);
-
-  // Reset when the puzzle changes (or a finished print is restored).
-  useEffect(() => {
-    setStack(initialStack ?? []);
-    setActions([]);
-    setPresses(initialPresses ?? 0);
-    setSelected(null);
-    setRots({});
-    setAnchor(null);
-    setHints([]);
-    setHintsUsed(initialHints ?? 0);
-    solvedReported.current = locked;
-    setNote(locked ? '' : firstVisit ? 'Pick a block, place it on the paper, then press.' : twistNote(puzzle));
-    // Only reset for a new puzzle or a new restore, not on every parent render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [puzzle, locked]);
+  const solvedReported = useRef(locked);
 
   const sheet = useMemo(() => applyPresses(w, h, blocks, rules, stack), [w, h, blocks, rules, stack]);
   const used = useMemo(() => new Set(stack.map((p) => p.blockId)), [stack]);
@@ -200,10 +188,6 @@ export function PressTable({
       onSolved?.(actions, presses);
     }
   }, [solved, actions, presses, onSolved]);
-
-  useEffect(() => {
-    if (complete && !solved) setNote('Not quite. Undo, or start a fresh sheet.');
-  }, [complete, solved]);
 
   const selectedBlock = selected ? blocks.find((b) => b.id === selected) ?? null : null;
   const rot = selected ? rots[selected] ?? 0 : 0;
@@ -361,7 +345,10 @@ export function PressTable({
     setAnchor(null);
     setPressing(true);
     window.setTimeout(() => setPressing(false), 200);
-    if (presses === 0 && firstVisit) {
+    const next = [...stack, press];
+    if (next.length === blocks.length && compare(applyPresses(w, h, blocks, rules, next).print, target).diff.length > 0) {
+      setNote('Not quite. Undo, or start a fresh sheet.');
+    } else if (presses === 0 && firstVisit) {
       setNote(COVER_NOTE);
       writeSeen();
       window.setTimeout(() => setNote((n) => (n === COVER_NOTE ? '' : n)), 3000);

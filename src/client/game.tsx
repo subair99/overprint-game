@@ -40,7 +40,6 @@ function App() {
 
   useEffect(() => {
     let cancelled = false;
-    setError(null);
     call<TodayResponse>(`/api/today${view ? `?day=${view}` : ''}`)
       .then((d) => {
         if (cancelled) return;
@@ -107,6 +106,12 @@ function App() {
     [data],
   );
 
+  /** Switch to another day (or back to today), clearing any old error. */
+  const go = useCallback((day: string | null) => {
+    setError(null);
+    setView(day);
+  }, []);
+
   const onPin = useCallback(async (): Promise<string> => {
     if (!data) throw new Error('Nothing to pin yet.');
     const r = await call<PinResponse>('/api/pin', { day: data.day });
@@ -139,7 +144,7 @@ function App() {
   ) : null;
 
   const nav = data.practice ? (
-    <button type="button" className="op-toggle" onClick={() => setView(null)}>
+    <button type="button" className="op-toggle" onClick={() => go(null)}>
       Today
     </button>
   ) : (
@@ -154,7 +159,7 @@ function App() {
         onClose={() => setArchiveOpen(false)}
         onOpen={(day) => {
           setArchiveOpen(false);
-          setView(day);
+          go(day);
         }}
       />
     );
@@ -163,7 +168,7 @@ function App() {
   return (
     <>
       <PressTable
-        key={`${data.day}:${data.practice ? 'p' : 's'}`}
+        key={`${data.day}:${data.practice ? 'p' : 's'}:${restore ? 'restored' : 'live'}`}
         puzzle={data.puzzle}
         dayName={`${data.dayName}${data.practice ? ' · practice' : ''}`}
         headerExtra={nav}
