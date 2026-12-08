@@ -916,3 +916,14 @@ body {
     display: none;
   }
 }
+
+/* The sheet fills exactly the space left between the note and the tray,
+   so extra rows (twist chips, a two-line note) can never push it over the text. */
+@supports (width: 1cqh) {
+  .op-root:not(.op-root-done) .op-paper-wrap {
+    container-type: size;
+  }
+  .op-root:not(.op-root-done) .op-paper {
+    width: min(100cqw, 100cqh, 420px);
+  }
+}
