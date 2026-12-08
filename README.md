@@ -2,6 +2,11 @@
 
 A daily reverse-layering block-printing puzzle on Reddit.
 
+- **Play:** [r/overprint_game_dev](https://www.reddit.com/r/overprint_game_dev/)
+- **Demo video:** [youtu.be/MrtaVBfsnK0](https://youtu.be/MrtaVBfsnK0)
+
+[![Overprint demo video](https://img.youtube.com/vi/MrtaVBfsnK0/maxresdefault.jpg)](https://youtu.be/MrtaVBfsnK0)
+
 ## How to play
 
 Each day's post shows a proof: a finished print made by pressing inked blocks onto paper. Your job is to reproduce it.
